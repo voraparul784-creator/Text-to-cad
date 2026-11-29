@@ -1,0 +1,70 @@
+# BO / TT-style gear motor gearbox — fully 3D-printable, 1:48
+
+![exploded](exploded_preview.png)
+![assembled](assembly_preview.png)
+
+A complete gearbox for a standard **130-size DC motor** (the motor inside yellow BO/TT
+robot motors), with a **double-D output shaft that fits standard BO/TT robot wheels**
+(5.4 mm round, 3.7 mm across the flats), coming out of both sides.
+
+| | |
+| --- | --- |
+| Ratio | 48 : 1 = (36/12) × (48/12) × (48/12) |
+| Output speed | ≈ 130–250 rpm no load at 3–6 V (depends on the motor) |
+| Gears | Module 1.0, 20° involute, 12T pinions with +0.3 profile shift (no undercut) |
+| Housing | 106.6 × 94.4 × 21.8 mm, plus a 16 mm motor sleeve on the lid |
+| Checks | Every part is one watertight solid; no two parts overlap when assembled |
+| Plastic | ≤ 85 g PLA in total (that is if printed solid) |
+
+## Files (`out/`)
+
+Each STL is already turned to its print orientation. Just drop it on the bed.
+
+| File | Qty | Print notes |
+| --- | --- | --- |
+| `housing_tray.stl` | 1 | Floor down, no supports |
+| `housing_lid.stl` | 1 | Flat face down, motor sleeve up, no supports |
+| `motor_pinion.stl` | 1 | 12T, presses onto the 2 mm motor shaft |
+| `compound_a_36_12.stl` | 1 | 36T + 12T, big gear down |
+| `compound_b_48_12.stl` | 1 | 48T + 12T, big gear down |
+| `output_gear_48.stl` | 1 | 48T with hub, D-bore |
+| `output_shaft.stl` | 1 | Prints lying on a flat: strongest that way |
+| `axle_spacer.stl` | 1 | Small tube for compound B's axle |
+| `bo_gearbox_assembly.step` | | All parts, assembled and labelled, for CAD |
+
+**Print settings:** PLA or PETG, 0.4 mm nozzle, **0.12–0.16 mm layers for the gears**
+(0.2 mm is fine for tray and lid), 4 walls on gears and shaft, 30–50 % infill on gears,
+20 % on the housing. Check that the first layer isn't squished wider ("elephant foot"),
+which makes gears bind. Turn on "elephant foot compensation" if your slicer has it.
+
+## Hardware
+
+- 1 × 130 DC motor (FA-130 / RF-130 type, 20 mm can with 15 mm flats, 2 mm shaft)
+- 6 × M3 × 25 screws + 6 × M3 nuts:
+  - 2 are the axles of compound A and compound B
+  - 4 close the box through the lugs, and are also the mounting holes for your chassis
+- A little grease or PTFE lube on the teeth (optional, makes it quieter)
+
+## Assembly
+
+1. Push the **output shaft** through the output gear's D-bore (the gear's hub faces up).
+   Drop the shaft into the big hole in the tray floor.
+2. From under the tray, push an M3 × 25 screw up through the hole next to the small
+   pillar. Slide **compound A** onto it, small gear down, so it rests on the pillar.
+3. Push the second M3 screw up through the remaining hole. Slide **compound B** onto
+   it, small gear down, so the small gear meshes with the output gear, then the
+   **axle spacer** on top of it.
+4. Press the **motor pinion** onto the motor shaft, flush with the tip of the shaft.
+5. Put the **lid** on so both axle screws and the output shaft come through their holes.
+   Slide the motor into the sleeve: its front bushing goes into the lid hole and the
+   pinion meshes with compound A's 36T gear. Fit the 4 lug screws and the nuts on the
+   axle screws. Tighten until snug, then turn the output by hand: it should turn freely.
+6. Add a drop of hot glue or a zip tie at the sleeve slot if the motor is loose.
+
+## Change it
+
+`bo_gearbox.py` rebuilds everything (`pip install build123d shapely numpy`, then
+`python gearbox/bo_gearbox.py`, about 1 minute). `BACKLASH`, the fits (`MOTOR_FIT`,
+`D_FIT`, `AXLE_HOLE`) and the tooth counts are at the top of the file. Before writing
+any files, the script checks that every part is a single valid solid and that no two
+parts overlap.
