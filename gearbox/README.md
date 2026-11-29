@@ -1,4 +1,58 @@
-# BO / TT-style gear motor gearbox — fully 3D-printable, 1:48
+# BO / TT-style gear motor gearboxes, fully 3D-printable, 1:48
+
+Two versions for a standard **130-size DC motor** (the motor inside yellow BO/TT robot
+motors). Both have a double-D output shaft that fits standard BO/TT wheels (5.4 mm round,
+3.7 mm across the flats).
+
+| | Compact (recommended) | Large |
+| --- | --- | --- |
+| Housing | **77 × 66 × 19 mm** (+16 mm motor sleeve) | 107 × 94 × 22 mm (+16 mm sleeve) |
+| Gear teeth | Module 0.8 | Module 1.0 (coarser, most forgiving) |
+| Layout | Gears stacked on 2 axles, as in a real TT motor | 4 separate axles |
+| Output shaft | Under the floor, away from the motor | Both sides |
+| Files | `out_compact/`, script `bo_gearbox_compact.py` | `out/`, script `bo_gearbox.py` |
+
+## Compact version
+
+![compact exploded](compact_exploded_preview.png)
+![compact assembled](compact_assembly_preview.png)
+
+Ratio 48 : 1 = (48/12) × (45/15) × (48/12). Every mesh has the same 24 mm centre
+distance, so all gears sit on two axles. The middle compound gear spins freely on the
+output shaft, as in a TT gearbox. About 46 g PLA if printed solid.
+
+| File | Print notes |
+| --- | --- |
+| `housing_tray.stl` | Floor down, no supports |
+| `housing_lid.stl` | Flat face down, motor sleeve up |
+| `motor_pinion.stl` | 12T, presses onto the 2 mm motor shaft |
+| `compound_y_48_15.stl` | 48T + 15T, big gear down. Spins on the output shaft |
+| `compound_x_45_12.stl` | 45T + 12T, big gear down. Spins on an M3 axle |
+| `output_gear_48.stl` | 48T with D-bore, fixed on the shaft |
+| `output_shaft.stl` | Prints lying on a flat |
+| `axle_spacer.stl` | Small tube on the M3 axle |
+| `bo_gearbox_compact_assembly.step` | Every part, assembled and labelled, for CAD |
+
+**Hardware:** 130 DC motor, 5 × M3 × 25 screws + nuts (1 axle, 4 for the lugs; the lugs
+are also the chassis mounting holes).
+
+**Assembly:**
+1. Push the output shaft down through the output gear and into the hole in the tray
+   floor, so 9 mm sticks out underneath.
+2. Slide compound Y over the shaft, 15T down, so it sits on the output gear.
+3. Push an M3 screw up through the floor hole next to the shaft. Slide compound X on,
+   12T down, so it meshes with the output gear and the 15T, then the axle spacer on top.
+4. Press the pinion onto the motor shaft, flush with its tip.
+5. Fit the lid, slide the motor into the sleeve (its front bushing goes into the lid
+   hole), fit the 4 lug screws and the nut on the axle screw, and turn the shaft by
+   hand: it should turn freely.
+
+**Print:** 0.4 mm nozzle, **0.12 mm layers for the gears** (module 0.8 teeth are small),
+4 walls, 40 % infill on gears, PLA or PETG. Elephant-foot compensation on.
+
+---
+
+## Large version
 
 ![exploded](exploded_preview.png)
 ![assembled](assembly_preview.png)
@@ -16,7 +70,7 @@ robot motors), with a **double-D output shaft that fits standard BO/TT robot whe
 | Checks | Every part is one watertight solid; no two parts overlap when assembled |
 | Plastic | ≤ 85 g PLA in total (that is if printed solid) |
 
-## Files (`out/`)
+### Files (`out/`)
 
 Each STL is already turned to its print orientation. Just drop it on the bed.
 
@@ -37,7 +91,7 @@ Each STL is already turned to its print orientation. Just drop it on the bed.
 20 % on the housing. Check that the first layer isn't squished wider ("elephant foot"),
 which makes gears bind. Turn on "elephant foot compensation" if your slicer has it.
 
-## Hardware
+### Hardware
 
 - 1 × 130 DC motor (FA-130 / RF-130 type, 20 mm can with 15 mm flats, 2 mm shaft)
 - 6 × M3 × 25 screws + 6 × M3 nuts:
@@ -45,7 +99,7 @@ which makes gears bind. Turn on "elephant foot compensation" if your slicer has 
   - 4 close the box through the lugs, and are also the mounting holes for your chassis
 - A little grease or PTFE lube on the teeth (optional, makes it quieter)
 
-## Assembly
+### Assembly
 
 1. Push the **output shaft** through the output gear's D-bore (the gear's hub faces up).
    Drop the shaft into the big hole in the tray floor.
@@ -61,10 +115,11 @@ which makes gears bind. Turn on "elephant foot compensation" if your slicer has 
    axle screws. Tighten until snug, then turn the output by hand: it should turn freely.
 6. Add a drop of hot glue or a zip tie at the sleeve slot if the motor is loose.
 
-## Change it
+## Change either version
 
-`bo_gearbox.py` rebuilds everything (`pip install build123d shapely numpy`, then
-`python gearbox/bo_gearbox.py`, about 1 minute). `BACKLASH`, the fits (`MOTOR_FIT`,
+`bo_gearbox_compact.py` and `bo_gearbox.py` rebuild everything
+(`pip install build123d shapely numpy`, then `python gearbox/bo_gearbox_compact.py`,
+about 1 minute). `BACKLASH`, the fits (`MOTOR_FIT`,
 `D_FIT`, `AXLE_HOLE`) and the tooth counts are at the top of the file. Before writing
 any files, the script checks that every part is a single valid solid and that no two
 parts overlap.
