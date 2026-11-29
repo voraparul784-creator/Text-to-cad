@@ -19,19 +19,20 @@ Layers along Z, floor at z=0, motor enters through the lid at the top:
 The output shaft (fits BO/TT wheels) comes out under the floor, on the side away from
 the motor. Hardware: 130 DC motor (2 mm shaft), 5 x M3x25 screws + nuts.
 
-Run:  python gearbox/bo_gearbox_compact.py
-  -> gearbox/out_compact/<part>.stl (print orientation) + bo_gearbox_compact_assembly.step
+This one file is the whole design: it needs only build123d, numpy and shapely.
+
+Run:  pip install build123d numpy shapely
+      python bo_gearbox_compact.py
+  -> out_compact/bo_gearbox_compact_ALL_PARTS.3mf  every part on one print plate
+     out_compact/bo_gearbox_compact_assembly.step  every part, assembled, for CAD
+     out_compact/<part>.stl                         each part alone, in print orientation
 """
 
 import math
-import sys
 from pathlib import Path
 
 import build123d as bd
 import numpy as np
-
-sys.path.insert(0, str(Path(__file__).parent))
-from bo_gearbox import at, d_profile, gear_profile  # noqa: E402  (shared involute code)
 
 # ---------------------------------------------------------------- parameters
 M = 0.8  # module
@@ -63,6 +64,64 @@ HALF = math.radians(27.5)
 P_Y = np.array([0.0, 0.0])
 P_M = CD * np.array([-math.cos(HALF), -math.sin(HALF)])
 P_X = CD * np.array([-math.cos(HALF), math.sin(HALF)])
+
+
+PA = math.radians(20)  # pressure angle
+MIN_TOP_LAND = 0.4  # mm, narrowest tooth tip that still prints cleanly
+
+
+# ---------------------------------------------------------------- involute gear geometry
+def inv(a):
+    return math.tan(a) - a
+
+
+def gear_profile(z, x=0.0, m=M, backlash=BACKLASH, n_flank=14, n_arc=5):
+    """Closed 2D outline (list of (x, y)) of an involute spur gear, tooth 0 on +X.
+
+    x is the profile shift (in modules); backlash is removed from the tooth thickness.
+    """
+    r = m * z / 2
+    rb = r * math.cos(PA)
+    ra = r + m * (1 + x)
+    rf = r - m * (1.25 - x)
+    s = m * (math.pi / 2 + 2 * x * math.tan(PA)) - backlash
+    psi = s / (2 * r)  # half tooth angle at the pitch circle
+
+    def theta(rho):  # half angular width of the tooth at radius rho
+        if rho <= rb:
+            return psi + inv(PA)
+        return psi + inv(PA) - inv(math.acos(rb / rho))
+
+    # tip shortening: trim the outside diameter until the top land is printable
+    ra_nominal = ra
+    while 2 * theta(ra) * ra < MIN_TOP_LAND:
+        ra -= 0.02
+    assert ra_nominal - ra < 0.4 * m, f"{z}T: too much tip shortening"
+    radii = np.linspace(max(rf, rb * 0.999), ra, n_flank)
+    if rf < rb:
+        radii = np.concatenate([[rf], radii])
+    pts = []
+    pitch = 2 * math.pi / z
+    for i in range(z):
+        c = i * pitch
+        flank_l = [(rho, c - theta(rho)) for rho in radii]
+        flank_r = [(rho, c + theta(rho)) for rho in radii[::-1]]
+        tip = [(ra, a) for a in np.linspace(c - theta(ra), c + theta(ra), n_arc)[1:-1]]
+        root = [(rf, a) for a in np.linspace(c + theta(rf), c + pitch - theta(rf), n_arc)[1:-1]]
+        pts += flank_l + tip + flank_r + root
+    return [(rho * math.cos(a), rho * math.sin(a)) for rho, a in pts], ra
+
+
+def d_profile(dia, flats, z0, z1):
+    """Double-D shaft section (round dia, two flats `flats` apart) from z0 to z1."""
+    h = z1 - z0
+    c = bd.Cylinder(dia / 2, h, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
+    b = bd.Box(dia + 2, flats, h, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
+    return (c & b).moved(bd.Location((0, 0, z0)))
+
+
+def at(shape, p):
+    return shape.moved(bd.Location((float(p[0]), float(p[1]), 0)))
 
 
 def spur(z, x, z0, z1, rot_deg=0.0):
@@ -225,7 +284,28 @@ def main():
         bd.export_stl(print_pose(n, s), str(out / f"{n}.stl"), tolerance=0.01, angular_tolerance=0.1)
     bd.export_step(bd.Compound(children=asm, label="bo_gearbox_compact"),
                    str(out / "bo_gearbox_compact_assembly.step"))
-    print(f"wrote {len(parts)} print-ready STLs + assembly STEP to {out}")
+
+    # ONE file with every part: all parts laid out on one print plate, each in its print pose
+    layout = {  # (x, y) of each part's centre on a 220 x 220 mm bed
+        "housing_tray": (-45, 45), "housing_lid": (45, 45),
+        "compound_y_48_15": (-70, -40), "compound_x_45_12": (-24, -40),
+        "output_gear_48": (22, -40), "motor_pinion": (58, -28),
+        "axle_spacer": (58, -50), "output_shaft": (80, -40),
+    }
+    plate = bd.Mesher()
+    plate_parts = []
+    for n, s in parts.items():
+        placed = print_pose(n, s).moved(bd.Location((*layout[n], 0)))
+        placed.label = n
+        plate_parts.append(placed)
+        plate.add_shape(placed, linear_deflection=0.01, angular_deflection=0.1)
+    worst_plate = check({p.label: p for p in plate_parts})
+    assert worst_plate < 1e-3, "parts overlap on the print plate"
+    bb = bd.Compound(children=plate_parts).bounding_box()
+    assert bb.size.X <= 220 and bb.size.Y <= 220, f"plate {bb.size.X:.0f} x {bb.size.Y:.0f} too big"
+    plate.write(str(out / "bo_gearbox_compact_ALL_PARTS.3mf"))
+    print(f"print plate: {bb.size.X:.0f} x {bb.size.Y:.0f} mm, {len(plate_parts)} parts")
+    print(f"wrote {len(parts)} print-ready STLs, the assembly STEP and the all-parts 3MF to {out}")
 
 
 if __name__ == "__main__":

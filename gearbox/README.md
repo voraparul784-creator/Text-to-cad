@@ -12,6 +12,16 @@ motors). Both have a double-D output shaft that fits standard BO/TT wheels (5.4 
 | Output shaft | Under the floor, away from the motor | Both sides |
 | Files | `out_compact/`, script `bo_gearbox_compact.py` | `out/`, script `bo_gearbox.py` |
 
+## ⭐ One file for everything
+
+| Want to... | Open this one file |
+| --- | --- |
+| **Print it** | `out_compact/bo_gearbox_compact_ALL_PARTS.3mf`: all 8 parts on one 173 × 138 mm plate, each already lying in its print orientation (Cura, PrusaSlicer, Bambu Studio, OrcaSlicer) |
+| **Open it in CAD** | `out_compact/bo_gearbox_compact_assembly.step`: the whole gearbox, assembled, every part named (Fusion 360, SolidWorks, FreeCAD, Onshape) |
+| **Change the design** | `bo_gearbox_compact.py`: the single source file. It builds everything by itself (`pip install build123d numpy shapely`, then `python bo_gearbox_compact.py`) |
+
+![print plate](compact_print_plate.png)
+
 ## Compact version
 
 ![compact exploded](compact_exploded_preview.png)
