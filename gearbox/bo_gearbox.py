@@ -15,8 +15,9 @@ Layers along Z, floor at z=0 (motor enters through the lid, at the top):
     layer B ( 8.4..13.8)  12T of compound A + 48T of compound B
     layer C ( 3.0.. 8.4)  12T of compound B + output 48T
 
-Hardware: 130 DC motor (FA-130 / RF-130 style, 2 mm shaft); 6 x M3x25 screws + nuts
-(2 are the axles of the compound gears, 4 close the box and mount it).
+Nothing to buy but the motor: a 130 DC motor (FA-130 / RF-130 style, 2 mm shaft).
+Every other part is printed, including the 6 round 4 mm pins: 2 are the axles the
+compound gears turn on, and 4 press through the lugs to hold the lid on.
 
 Units mm, +Z up.  Run:  python gearbox/bo_gearbox.py
     -> gearbox/out/bo_gearbox_ALL_PARTS.3mf (every part on one print plate)
@@ -48,8 +49,10 @@ LAYER_B = (8.4, 13.8)
 LAYER_A = (13.8, 18.8)
 GEAR_FACE = 5.0  # face width of the large gears
 
-AXLE_HOLE = 3.4  # gear bore on the M3 screw axles (free running)
-SCREW_CLEAR = 3.3  # M3 clearance
+PIN_D = 4.0  # printed round pins: gear axles and lid pins
+PIN_FLAT = 0.3  # pins print lying down; this thin flat along one side sits on the bed
+PIN_HOLE = 4.1  # pin hole in tray and lid: snug press fit once printed
+AXLE_HOLE = 4.5  # gear bore on a pin: turns freely
 MOTOR_SHAFT_BORE = 1.9  # press fit on a 2.0 mm motor shaft
 MOTOR_BOSS_HOLE = 6.6  # 130 motor front bushing boss (~6.15 mm)
 MOTOR_DIA, MOTOR_FLATS = 20.1, 15.1  # 130 motor can: round 20.1, across flats 15.1
@@ -57,7 +60,7 @@ MOTOR_FIT = 0.3  # clearance in the sleeve
 SLEEVE_WALL, SLEEVE_LEN = 1.8, 16.0
 
 D_SHAFT, D_FLATS = 5.4, 3.7  # TT / BO wheel shaft: 5.4 round, 3.7 across the flats
-D_FIT = 0.15  # clearance of the D-bore in the output gear
+D_FIT = 0.05  # D-bore in the output gear: snug, so gear and shaft stay together
 SHAFT_JOURNAL = 5.9  # hole in floor and lid the D-shaft turns in
 SHAFT_OUT = 9.0  # shaft length beyond the housing on each side
 
@@ -234,7 +237,7 @@ def build():
     for p, r in ((P_B, 3.5), (P_OUT, 4.5)):
         washer = bd.Cylinder(r, 0.3, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
         tray = tray + at(washer.moved(bd.Location((0, 0, FLOOR))), p)
-    tray = tray - holes([P_A, P_B] + lugs, SCREW_CLEAR) - holes([P_OUT], SHAFT_JOURNAL)
+    tray = tray - holes([P_A, P_B] + lugs, PIN_HOLE) - holes([P_OUT], SHAFT_JOURNAL)
     parts["housing_tray"] = tray
 
     # ---- lid: plate + motor sleeve on top
@@ -251,19 +254,33 @@ def build():
     sleeve = sleeve - bd.Box(30, 4, SLEEVE_LEN - 4, align=(bd.Align.MIN, bd.Align.CENTER, bd.Align.MIN)).moved(
         bd.Location((0, 0, top + 4)))
     lid = lid + at(sleeve, P_MOTOR)
-    lid = lid - holes([P_A, P_B] + lugs, SCREW_CLEAR) - holes([P_OUT], SHAFT_JOURNAL)
+    lid = lid - holes([P_A, P_B] + lugs, PIN_HOLE) - holes([P_OUT], SHAFT_JOURNAL)
     lid = lid - holes([P_MOTOR], MOTOR_BOSS_HOLE)
     parts["housing_lid"] = lid
 
+    # printed round pins, floor bottom to lid top: 2 gear axles + 4 lid pins in the lugs
+    for name, p in [("pin_axle_a", P_A), ("pin_axle_b", P_B)] + [
+            (f"pin_lug_{i + 1}", q) for i, q in enumerate(lugs)]:
+        parts[name] = at(round_pin(0, top), p)
+
     return parts, dict(cavity=cavity2d, lugs=lugs)
+
+
+def round_pin(z0, z1):
+    """Round pin of PIN_D along Z, with a PIN_FLAT flat on its -Y side to print lying down."""
+    h = z1 - z0
+    pin = bd.Cylinder(PIN_D / 2, h, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
+    cut = bd.Box(PIN_D + 2, PIN_D, h + 2, align=(bd.Align.CENTER, bd.Align.MAX, bd.Align.MIN))
+    pin = pin - cut.moved(bd.Location((0, -(PIN_D / 2 - PIN_FLAT), -1)))
+    return pin.moved(bd.Location((0, 0, z0)))
 
 
 # print orientation for each part (placed on the bed, z >= 0)
 def print_pose(name, shape):
     if name in ("compound_a_36_12", "compound_b_48_12"):
         shape = shape.rotate(bd.Axis.X, 180)  # big gear on the bed
-    elif name == "output_shaft":
-        shape = shape.rotate(bd.Axis.X, 90)  # lie on a flat
+    elif name == "output_shaft" or name.startswith("pin_"):
+        shape = shape.rotate(bd.Axis.X, 90)  # lie on a flat: strongest along its length
     elif name == "housing_lid":
         pass  # inner face on the bed, sleeve up
     bb = shape.bounding_box()
@@ -306,7 +323,7 @@ def main():
                   output_gear_48="#ffffff", output_shaft="#ffffff", axle_spacer="#cccccc")
     asm = []
     for n, s in parts.items():
-        s.label, s.color = n, bd.Color(colors[n])
+        s.label, s.color = n, bd.Color(colors.get(n, "#dddddd"))
         asm.append(s)
         printable = print_pose(n, s)
         bd.export_stl(printable, str(out / f"{n}.stl"), tolerance=0.01, angular_tolerance=0.1)
@@ -318,8 +335,7 @@ def main():
 def write_plate(parts, path, gap=5.0, bed=220.0):
     """ONE 3MF with every part, each in its print pose, packed onto one bed.
 
-    Column 1: housing tray above the lid.  Column 2: the large gears in one row, the small
-    parts in a row below them.
+    Column 1: housing tray above the lid.  Column 2: rows of gears, small parts, pins.
     """
     posed = {n: print_pose(n, s) for n, s in parts.items()}
     size = {n: s.bounding_box().size for n, s in posed.items()}
@@ -334,6 +350,12 @@ def write_plate(parts, path, gap=5.0, bed=220.0):
     y = max(size["compound_b_48_12"].Y, size["output_gear_48"].Y) + gap
     x = x2
     for n in ("compound_a_36_12", "motor_pinion", "axle_spacer", "output_shaft"):
+        corner[n] = (x, y)
+        x += size[n].X + gap
+    y += max(size[n].Y for n in ("compound_a_36_12", "motor_pinion", "axle_spacer",
+                                 "output_shaft")) + gap
+    x = x2
+    for n in sorted(k for k in parts if k.startswith("pin_")):
         corner[n] = (x, y)
         x += size[n].X + gap
     assert set(corner) == set(parts), "every part needs a place on the plate"
