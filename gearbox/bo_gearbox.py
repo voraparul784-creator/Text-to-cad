@@ -19,8 +19,9 @@ Hardware: 130 DC motor (FA-130 / RF-130 style, 2 mm shaft); 6 x M3x25 screws + n
 (2 are the axles of the compound gears, 4 close the box and mount it).
 
 Units mm, +Z up.  Run:  python gearbox/bo_gearbox.py
-    -> gearbox/out/<part>.stl (each already in its print orientation)
+    -> gearbox/out/bo_gearbox_ALL_PARTS.3mf (every part on one print plate)
        gearbox/out/bo_gearbox_assembly.step (every part, assembled and labelled)
+       gearbox/out/<part>.stl (each part alone, already in its print orientation)
 """
 
 import math
@@ -310,7 +311,54 @@ def main():
         printable = print_pose(n, s)
         bd.export_stl(printable, str(out / f"{n}.stl"), tolerance=0.01, angular_tolerance=0.1)
     bd.export_step(bd.Compound(children=asm, label="bo_gearbox"), str(out / "bo_gearbox_assembly.step"))
-    print(f"wrote {len(parts)} print-ready STLs + bo_gearbox_assembly.step (all parts, labelled) to {out}")
+    write_plate(parts, out / "bo_gearbox_ALL_PARTS.3mf")
+    print(f"wrote {len(parts)} print-ready STLs, bo_gearbox_assembly.step and the all-parts 3MF to {out}")
+
+
+def write_plate(parts, path, gap=5.0, bed=220.0):
+    """ONE 3MF with every part, each in its print pose, packed onto one bed.
+
+    Column 1: housing tray above the lid.  Column 2: the large gears in one row, the small
+    parts in a row below them.
+    """
+    posed = {n: print_pose(n, s) for n, s in parts.items()}
+    size = {n: s.bounding_box().size for n, s in posed.items()}
+    corner = {}  # min-corner (x, y) of each part on the plate
+    corner["housing_tray"] = (0.0, 0.0)
+    corner["housing_lid"] = (0.0, size["housing_tray"].Y + gap)
+    x2 = max(size["housing_tray"].X, size["housing_lid"].X) + gap
+    x = x2
+    for n in ("compound_b_48_12", "output_gear_48"):
+        corner[n] = (x, 0.0)
+        x += size[n].X + gap
+    y = max(size["compound_b_48_12"].Y, size["output_gear_48"].Y) + gap
+    x = x2
+    for n in ("compound_a_36_12", "motor_pinion", "axle_spacer", "output_shaft"):
+        corner[n] = (x, y)
+        x += size[n].X + gap
+    assert set(corner) == set(parts), "every part needs a place on the plate"
+
+    placed = []
+    for n, s in posed.items():
+        bb = s.bounding_box()
+        cx, cy = corner[n]
+        p = s.moved(bd.Location((cx - bb.min.X, cy - bb.min.Y, 0)))
+        p.label = n
+        placed.append(p)
+    whole = bd.Compound(children=placed).bounding_box()
+    shift = bd.Location((-whole.center().X, -whole.center().Y, 0))
+    placed = [p.moved(shift) for p in placed]
+    for p, n in zip(placed, posed):
+        p.label = n
+
+    assert check({p.label: p for p in placed}) < 1e-3, "parts overlap on the plate"
+    print(f"print plate: {whole.size.X:.0f} x {whole.size.Y:.0f} mm, {len(placed)} parts")
+    assert whole.size.X <= bed and whole.size.Y <= bed, f"plate does not fit a {bed:.0f} mm bed"
+
+    mesher = bd.Mesher()
+    for p in placed:
+        mesher.add_shape(p, linear_deflection=0.01, angular_deflection=0.1)
+    mesher.write(str(path))
 
 
 if __name__ == "__main__":

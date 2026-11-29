@@ -12,7 +12,7 @@ motors). Both have a double-D output shaft that fits standard BO/TT wheels (5.4 
 | Output shaft | Under the floor, away from the motor | Both sides |
 | Files | `out_compact/`, script `bo_gearbox_compact.py` | `out/`, script `bo_gearbox.py` |
 
-## ⭐ One file for everything
+## ⭐ One file for everything (compact version; the large one is below)
 
 | Want to... | Open this one file |
 | --- | --- |
@@ -63,6 +63,12 @@ are also the chassis mounting holes).
 ---
 
 ## Large version
+
+**One file to print:** `out/bo_gearbox_ALL_PARTS.3mf` has all 8 parts on one 215 × 194 mm
+plate (fits a 220 × 220 mm bed), each already in its print orientation. For CAD:
+`out/bo_gearbox_assembly.step`. Source: `bo_gearbox.py` (single file).
+
+![large print plate](print_plate.png)
 
 ![exploded](exploded_preview.png)
 ![assembled](assembly_preview.png)
